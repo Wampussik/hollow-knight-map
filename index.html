@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Карта Халлоунеста — интерактивная</title>
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <style>
+    :root {
+      --void: #06080d;
+      --bg: #06080d;
+      --panel: #0e121b;
+      --panel2: #161c28;
+      --line: #232a3b;
+      --line-soft: #1a2130;
+      --text: #e9edf6;
+      --bone: #e9edf6;
+      --muted: #808ba2;
+      --accent: #83b9df;
+      --accent-deep: #4a7fa6;
+      --accent2: #c9a86a;
+      --danger: #c46b6b;
+      --ok: #86cf8f;
+      --sidebar-w: 300px;
+      --serif: "Cambria", Georgia, "Times New Roman", serif;
+      --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0
+    }
+
+    body {
+      background: var(--void);
+      color: var(--text);
+      overflow: hidden;
+      font-family: var(--sans);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* Accessibility: visible keyboard focus (was absent) */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    button {
+      font-family: inherit
+    }
+
+    /* Dark, quiet scrollbars */
+    #legend,
+    .help-body,
+    #statsBody,
+    #saveDump {
+      scrollbar-width: thin;
+      scrollbar-color: #2c3550 transparent;
+    }
+
+    #legend::-webkit-scrollbar,
+    .help-body::-webkit-scrollbar,
+    #statsBody::-webkit-scrollbar,
+    #saveDump::-webkit-scrollbar {
+      width: 9px;
+      height: 9px
+    }
+
+    #legend::-webkit-scrollbar-thumb,
+    .help-body::-webkit-scrollbar-thumb,
+    #statsBody::-webkit-scrollbar-thumb,
+    #saveDump::-webkit-scrollbar-thumb {
+      background: #2c3550;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    #legend::-webkit-scrollbar-thumb:hover,
+    #statsBody::-webkit-scrollbar-thumb:hover {
+      background: #3a466a;
+      background-clip: content-box;
+    }
+
+    #app {
+      display: flex;
+      height: 100vh;
+      width: 100vw
+    }
+
+    /* ---------- Sidebar ---------- */
+    #sidebar {
+      width: var(--sidebar-w);
+      flex: 0 0 var(--sidebar-w);
+      height: 100%;
+      background: linear-gradient(180deg, #0f1420, #090c13 68%);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      transition: margin-left .28s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    #sidebar.collapsed {
+      margin-left: calc(-1 * var(--sidebar-w))
+    }
+
+    /* Title cartouche — the serif header, framed by a single gold hairline */
+    .side-head {
+      position: relative;
+      padding: 18px 18px 15px;
+      border-bottom: 1px solid var(--line);
+      background:
+        radial-gradient(120% 90% at 8% -10%, rgba(131, 185, 223, .07), transparent 60%);
+    }
+
+    .side-head::after {
+      content: "";
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: -1px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--accent2), rgba(201, 168, 106, .12) 70%, transparent);
+    }
+
+    .side-head h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 21px;
+      letter-spacing: .06em;
+      font-weight: 600;
+      color: #f4f6fb;
+      text-shadow: 0 1px 0 #05070c;
+    }
+
+    .side-head .sub {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .04em;
+    }
+
+    /* Signature: the "vessel" — a carved channel filled with collected soul */
+    .progress {
+      margin-top: 15px
+    }
+
+    .progress-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      margin-bottom: 6px
+    }
+
+    .progress-line #progText {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .02em;
+    }
+
+    .progress-line #progPct {
+      color: var(--accent2);
+      font-family: var(--serif);
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .02em;
+    }
+
+    .bar {
+      position: relative;
+      height: 10px;
+      background: linear-gradient(180deg, #04060a, #0a0e16);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, .75);
+    }
+
+    #progFill {
+      height: 100%;
+      width: 0;
+      border-radius: 1px;
+      background: linear-gradient(90deg, var(--accent-deep), var(--accent) 58%, var(--accent2));
+      box-shadow:
+        0 0 9px rgba(131, 185, 223, .45),
+        inset 0 1px 0 rgba(255, 255, 255, .25);
+      transition: width .45s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    .side-tools {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line-soft)
+    }
+
+    .side-tools.three {
+      border-bottom: 1px solid var(--line)
+    }
+
+    #importSave {
+      background: linear-gradient(180deg, rgba(201, 168, 106, .16), rgba(201, 168, 106, .08));
+      border-color: rgba(201, 168, 106, .5);
+      color: #e9d9b4;
+      letter-spacing: .01em;
+    }
+
+    #importSave:hover {
+      border-color: var(--accent2);
+      background: linear-gradient(180deg, rgba(201, 168, 106, .26), rgba(201, 168, 106, .12));
+      color: #fff
+    }
+
+    .side-tools button {
+      flex: 1;
+      background: linear-gradient(180deg, #1a2130, #141a26);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 7px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color .15s, background .15s, color .15s, transform .05s;
+    }
+
+    .side-tools button:active {
+      transform: translateY(1px)
+    }
+
+    .side-tools button#exportProg,
+    .side-tools button#importProg {
+      flex: 0 0 34px;
+      font-size: 15px;
+      padding: 6px
+    }
+
+    .side-tools button:hover {
+      border-color: var(--accent);
+      color: #fff
+    }
+
+    .side-tools button.active {
+      border-color: var(--accent);
+      background: rgba(131, 185, 223, .16);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(131, 185, 223, .2);
+    }
+
+    .side-tools button.danger:hover {
+      border-color: var(--danger);
+      color: #ffd9d9;
+      background: linear-gradient(180deg, rgba(196, 107, 107, .16), rgba(196, 107, 107, .06));
+    }
+
+    #legend {
+      overflow-y: auto;
+      padding: 8px 8px 40px;
+      flex: 1
+    }
+
+    .grp {
+      margin: 12px 6px 4px
+    }
+
+    /* Section eyebrow: serif small-caps with a short gold tick */
+    .grp-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent2);
+      font-family: var(--serif);
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      padding: 6px 8px 5px;
+      border-bottom: 1px solid var(--line-soft);
+      margin-bottom: 4px;
+    }
+
+    .grp-title::before {
+      content: "";
+      width: 12px;
+      height: 1px;
+      flex: 0 0 12px;
+      background: var(--accent2);
+      opacity: .7;
+    }
+
+    .cat {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      user-select: none;
+      transition: background .12s;
+    }
+
+    .cat:hover {
+      background: var(--panel2)
+    }
+
+    .cat.off {
+      opacity: .36
+    }
+
+    .cat .box {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 15px;
+      border: 1.5px solid var(--accent);
+      border-radius: 4px;
+      position: relative;
+      background: transparent;
+      transition: background .12s;
+    }
+
+    .cat.on .box {
+      background: var(--accent)
+    }
+
+    .cat.on .box::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 1px;
+      width: 4px;
+      height: 8px;
+      border: solid #0a0d14;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg)
+    }
+
+    .cat img {
+      width: 22px;
+      height: 22px;
+      flex: 0 0 22px;
+      object-fit: contain;
+      image-rendering: auto
+    }
+
+    .cat .name {
+      flex: 1;
+      font-size: 12.5px;
+      line-height: 1.2
+    }
+
+    .cat .cnt {
+      color: var(--muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums
+    }
+
+    .cat .savecnt {
+      font-size: 10px;
+      color: var(--muted);
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 0 4px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .cat .savecnt.mismatch {
+      color: #e9d9b4;
+      border-color: rgba(201, 168, 106, .6);
+      background: rgba(201, 168, 106, .1);
+    }
+
+    .cat.complete .cnt {
+      color: var(--accent2)
+    }
+
+    .cat.complete .name {
+      color: var(--accent2)
+    }
+
+    .cat .catbar {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 2px;
+      height: 2px;
+      background: rgba(255, 255, 255, .06);
+      border-radius: 2px;
+      overflow: hidden
+    }
+
+    .cat .catbar>i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+      transition: width .35s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .cat.complete .catbar>i {
+      background: var(--accent2)
+    }
+
+    /* ---------- Map ---------- */
+    #main {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      overflow: hidden
+    }
+
+    #viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      background: #000 radial-gradient(1300px 900px at 50% 42%, #101725, #04060a 78%)
+    }
+
+    /* Atmospheric vignette — the depths swallow the edges of the map */
+    #main::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      box-shadow: inset 0 0 160px 40px rgba(2, 3, 6, .75);
+    }
+
+    #viewport.grabbing {
+      cursor: grabbing
+    }
+
+    #world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform
+    }
+
+    #mapimg {
+      display: block;
+      width: 4200px;
+      height: 2800px;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      user-select: none
+    }
+
+    /* Пины — отдельный НЕмасштабируемый слой поверх карты (чёткие на любом зуме) */
+    #pins {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none
+    }
+
+    .pin {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 26px;
+      height: 26px;
+      transform: translate(-9999px, -9999px);
+      transform-origin: center;
+      cursor: pointer;
+      pointer-events: auto;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8));
+    }
+
+    .pin img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      -webkit-user-drag: none
+    }
+
+    .pin:hover {
+      z-index: 9999
+    }
+
+    .pin:hover img {
+      filter: brightness(1.25)
+    }
+
+    .pin.hidden {
+      display: none
+    }
+
+    /* собранное */
+    .pin.done img {
+      filter: grayscale(1) brightness(.5);
+      opacity: .7
+    }
+
+    .pin.done::after {
+      content: "✓";
+      position: absolute;
+      right: -3px;
+      top: -3px;
+      width: 12px;
+      height: 12px;
+      line-height: 12px;
+      text-align: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: #0a0d14;
+      background: #8fd07f;
+      border-radius: 50%;
+      box-shadow: 0 0 0 1.5px #0a0d14;
+    }
+
+    .pin.done:hover img {
+      filter: grayscale(.3) brightness(1.1);
+      opacity: 1
+    }
+
+    body.hide-done .pin.done {
+      display: none !important
+    }
+
+    #tooltip .tip-state {
+      display: block;
+      font-size: 10.5px;
+      color: var(--accent2);
+      margin-top: 1px
+    }
+
+    /* ---------- Controls ---------- */
+    #zoom {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 20
+    }
+
+    #zoom button,
+    #toggleSide {
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: rgba(14, 18, 27, .9);
+      color: var(--text);
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+      transition: border-color .15s, color .15s, background .15s, transform .05s;
+    }
+
+    #zoom button:hover,
+    #toggleSide:hover {
+      border-color: var(--accent);
+      color: #fff;
+      background: rgba(22, 28, 40, .95);
+    }
+
+    #zoom button:active,
+    #toggleSide:active {
+      transform: translateY(1px)
+    }
+
+    #zoom .reset {
+      font-size: 13px
+    }
+
+    #helpBtn {
+      color: var(--accent2);
+      border-color: rgba(201, 168, 106, .4);
+    }
+
+    #helpBtn:hover {
+      border-color: var(--accent2);
+      color: #fff;
+    }
+
+    #toggleSide {
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      z-index: 20;
+      font-size: 16px
+    }
+
+    #tooltip {
+      position: fixed;
+      z-index: 10000;
+      pointer-events: none;
+      background: rgba(8, 11, 18, .97);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      white-space: nowrap;
+      transform: translate(-50%, -140%);
+      opacity: 0;
+      transition: opacity .08s;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .6);
+    }
+
+    #tooltip.show {
+      opacity: 1
+    }
+
+    #hint {
+      position: absolute;
+      left: 50%;
+      top: 14px;
+      transform: translateX(-50%);
+      z-index: 15;
+      background: rgba(8, 11, 18, .82);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      padding: 7px 15px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      letter-spacing: .03em;
+      transition: opacity .5s;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+
+    /* ---------- Пользовательские метки ---------- */
+    body.adding #viewport {
+      cursor: crosshair
+    }
+
+    .pin.user .badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      background: rgba(10, 13, 20, .82);
+      font-size: 14px;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .pin.user:hover .badge {
+      filter: brightness(1.3)
+    }
+
+    #addPin {
+      background: rgba(127, 180, 214, .12);
+      border-color: rgba(127, 180, 214, .5)
+    }
+
+    /* ---------- Модалка метки ---------- */
+    #userModal {
+      position: fixed;
+      inset: 0;
+      z-index: 10001;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 5, 9, .66);
+      backdrop-filter: blur(3px);
+    }
+
+    #userModal.show {
+      display: flex
+    }
+
+    /* Restrained modal rise */
+    @keyframes modalRise {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(.99)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    .um-card,
+    .dump-card {
+      animation: modalRise .18s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .um-card {
+      width: 300px;
+      max-width: calc(100vw - 32px);
+      background: linear-gradient(180deg, #121722, var(--panel));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .65);
+    }
+
+    .um-card h2 {
+      margin: 0 0 12px;
+      font-family: var(--serif);
+      font-size: 17px;
+      letter-spacing: .02em;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .um-card label {
+      display: block;
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 12px 0 6px;
+    }
+
+    #umName {
+      width: 100%;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+
+    #umName:focus {
+      outline: none;
+      border-color: var(--accent)
+    }
+
+    .um-syms,
+    .um-colors {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .um-sym {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      font-size: 16px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .um-sym.selected {
+      border-color: var(--accent);
+      background: rgba(127, 180, 214, .16)
+    }
+
+    .um-color {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    .um-color.selected {
+      border-color: var(--text)
+    }
+
+    .um-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .um-actions button {
+      flex: 1;
+      border-radius: 7px;
+      padding: 9px;
+      font-size: 13px;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #1a2130, #141a26);
+      color: var(--text);
+      transition: border-color .15s, background .15s, color .15s, transform .05s;
+    }
+
+    .um-actions button:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .um-actions button:active {
+      transform: translateY(1px)
+    }
+
+    #umSave {
+      border-color: var(--accent);
+      background: rgba(131, 185, 223, .16);
+      color: #fff;
+    }
+
+    #umSave:hover {
+      background: rgba(131, 185, 223, .28)
+    }
+
+    #umDelete {
+      flex: 0 0 auto;
+      border-color: rgba(196, 107, 107, .5);
+      color: #ffb4b4;
+    }
+
+    #umDelete:hover {
+      border-color: #c46b6b;
+      color: #ffd9d9
+    }
+
+    #umCancel:hover {
+      border-color: var(--accent)
+    }
+
+    /* ---------- Статистика сейва (в модалке) ---------- */
+    #statsBody {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+      min-height: 120px;
+    }
+
+    #statsBody .ss-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent2);
+      font-family: var(--serif);
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      padding: 12px 6px 5px;
+    }
+
+    #statsBody .ss-title::before {
+      content: "";
+      width: 12px;
+      height: 1px;
+      flex: 0 0 12px;
+      background: var(--accent2);
+      opacity: .7;
+    }
+
+    /* Hero: завершение — заглавное число окна */
+    #statsBody .ss-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 4px 8px 16px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 8px;
+    }
+
+    #statsBody .ss-pct {
+      display: flex;
+      align-items: baseline;
+      line-height: 1;
+      font-family: var(--serif);
+      color: var(--accent2);
+    }
+
+    #statsBody .ss-pct b {
+      font-size: 46px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 20px rgba(201, 168, 106, .28);
+    }
+
+    #statsBody .ss-pct .ss-pct-sym {
+      font-size: 20px;
+      margin-left: 3px;
+      color: var(--muted);
+    }
+
+    #statsBody .ss-hero-side {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #statsBody .ss-hero-label {
+      font-family: var(--serif);
+      text-transform: uppercase;
+      letter-spacing: .14em;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 9px;
+    }
+
+    #statsBody .ss-hero-bar {
+      height: 9px;
+      background: linear-gradient(180deg, #04060a, #0a0e16);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, .7);
+    }
+
+    #statsBody .ss-hero-bar>i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent-deep), var(--accent) 58%, var(--accent2));
+      box-shadow: 0 0 9px rgba(131, 185, 223, .45);
+    }
+
+    /* Плитки сводки */
+    #statsBody .ss-tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 6px;
+      padding: 0 8px 12px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 4px;
+    }
+
+    #statsBody .ss-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 9px 11px;
+      background: linear-gradient(180deg, #151b28, #10151f);
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+    }
+
+    #statsBody .ss-tile-wide {
+      grid-column: 1 / -1
+    }
+
+    #statsBody .ss-tile b {
+      font-family: var(--serif);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--bone);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #statsBody .ss-tile span {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .09em;
+      color: var(--muted);
+    }
+
+    /* «Сводка» — счётчики без списка, компактной сеткой карточек */
+    #statsBody .ss-chips {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 6px;
+      padding: 0 8px 8px;
+    }
+
+    #statsBody .ss-chip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px 12px;
+      background: linear-gradient(180deg, #151b28, #10151f);
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+    }
+
+    /* «Категории» — раскрывающиеся секции в две колонки (masonry) */
+    #statsBody .ss-cols {
+      column-count: 2;
+      column-gap: 10px;
+      padding: 0 8px 4px;
+    }
+
+    @media (max-width: 680px) {
+      #statsBody .ss-cols {
+        column-count: 1
+      }
+    }
+
+    #statsBody details.ss-sec {
+      position: relative;
+      break-inside: avoid;
+      -webkit-column-break-inside: avoid;
+      margin: 0 0 8px;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #10151f;
+      overflow: hidden;
+    }
+
+    #statsBody summary {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px 11px;
+      font-size: 12.5px;
+      list-style: none;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    #statsBody summary:hover {
+      background: rgba(255, 255, 255, .025)
+    }
+
+    #statsBody summary::-webkit-details-marker {
+      display: none
+    }
+
+    #statsBody summary::before {
+      content: "";
+      flex: 0 0 auto;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 4px 0 4px 5px;
+      border-color: transparent transparent transparent var(--muted);
+      transition: transform .15s ease;
+    }
+
+    #statsBody details[open]>summary::before {
+      transform: rotate(90deg)
+    }
+
+    #statsBody details[open]>summary {
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    #statsBody .ss-lbl {
+      flex: 1;
+      min-width: 0
+    }
+
+    #statsBody .ss-cnt {
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #statsBody .ss-cnt b {
+      color: var(--accent);
+      font-weight: 600
+    }
+
+    #statsBody .ss-cnt.na {
+      opacity: .65
+    }
+
+    #statsBody .ss-complete .ss-cnt,
+    #statsBody .ss-complete .ss-cnt b {
+      color: var(--accent2)
+    }
+
+    /* Тонкий прогресс-бар у нижней кромки секции (в стиле легенды) */
+    #statsBody .ss-bar {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 0;
+      height: 2px;
+      background: rgba(255, 255, 255, .05);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #statsBody .ss-bar>i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+    }
+
+    #statsBody .ss-complete .ss-bar>i {
+      background: var(--accent2)
+    }
+
+    #statsBody .ss-items {
+      padding: 4px 8px 10px 26px;
+    }
+
+    #statsBody .ss-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      padding: 2.5px 0;
+      color: var(--muted);
+    }
+
+    #statsBody .ss-item.ok {
+      color: var(--text)
+    }
+
+    #statsBody .ss-item .mk {
+      width: 13px;
+      text-align: center;
+      flex: 0 0 13px;
+      color: #40506c;
+    }
+
+    #statsBody .ss-item.ok .mk {
+      color: var(--ok)
+    }
+
+    #statsBody .ss-item .na {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--danger);
+    }
+
+    #statsBody .ss-item .ss-loc {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 10.5px;
+      text-align: right;
+      padding-left: 10px;
+    }
+
+    /* вики-ссылки */
+    #statsBody a.wiki {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    #statsBody a.wiki:hover {
+      text-decoration: underline;
+    }
+
+    /* ---------- Модалка дампа ---------- */
+    #dumpModal {
+      position: fixed;
+      inset: 0;
+      z-index: 10002;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 5, 9, .66);
+      backdrop-filter: blur(3px);
+    }
+
+    #dumpModal.show {
+      display: flex
+    }
+
+    .dump-card {
+      width: 640px;
+      max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 48px);
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, #121722, var(--panel));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .65);
+    }
+
+    .dump-card h2 {
+      margin: 0 0 12px;
+      font-family: var(--serif);
+      font-size: 18px;
+      letter-spacing: .02em;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    #dumpFilter {
+      width: 100%;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--text);
+      padding: 7px 9px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    #saveDump {
+      flex: 1;
+      overflow: auto;
+      background: #0a0d14;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre;
+      margin: 0;
+    }
+
+    /* Модалки статистики и справки (общий паттерн с #dumpModal) */
+    #statsModal,
+    #helpModal {
+      position: fixed;
+      inset: 0;
+      z-index: 10002;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 5, 9, .66);
+      backdrop-filter: blur(3px);
+    }
+
+    #statsModal.show,
+    #helpModal.show {
+      display: flex
+    }
+
+    .stats-card {
+      width: 820px
+    }
+
+    #openStats:disabled {
+      opacity: .45;
+      cursor: default
+    }
+
+    #openStats:disabled:hover {
+      border-color: var(--line);
+      color: var(--text)
+    }
+
+    /* Справка */
+    .help-card {
+      width: 560px
+    }
+
+    .help-body {
+      flex: 1;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .help-body h3 {
+      color: var(--accent);
+      font-family: var(--serif);
+      font-size: 15px;
+      letter-spacing: .01em;
+      margin: 16px 0 6px;
+    }
+
+    .help-body h3:first-child {
+      margin-top: 0
+    }
+
+    .help-body ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .help-body li {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .help-body code {
+      background: #0a0d14;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 0 4px;
+      font-size: 11.5px;
+    }
+
+    #helpBtn {
+      font-size: 18px;
+      font-weight: 700
+    }
+
+    /* Respect reduced-motion preference */
+    @media (prefers-reduced-motion: reduce) {
+
+      *,
+      *::before,
+      *::after {
+        transition-duration: .001ms !important;
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="side-head">
+        <h1>Карта Халлоунеста</h1>
+        <div class="sub">Трекер прохождения · клик по иконке = собрано</div>
+        <div class="progress">
+          <div class="progress-line"><span id="progText">0 / 0</span><span id="progPct">0%</span></div>
+          <div class="bar">
+            <div id="progFill"></div>
+          </div>
+        </div>
+      </div>
+      <div class="side-tools">
+        <button id="hideDone">Скрыть собранное</button>
+        <button id="resetProg" class="danger">Сбросить</button>
+      </div>
+      <div class="side-tools">
+        <button id="addPin" title="Кликните по карте, чтобы поставить свою метку">+ Метка</button>
+      </div>
+      <div class="side-tools two">
+        <button id="showAll">Показать все</button>
+        <button id="hideAll">Скрыть все</button>
+        <button id="exportProg" title="Сохранить прогресс в файл">⭳</button>
+        <button id="importProg" title="Загрузить прогресс из файла">⭱</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <div class="side-tools three">
+        <button id="importSave" title="Прочитать userN.dat и отметить собранные уникальные предметы">⬇ Импорт из сейва
+          игры</button>
+        <input type="file" id="saveFile" accept=".dat" hidden>
+      </div>
+      <div class="side-tools">
+        <button id="openStats" disabled title="Открыть подробную статистику из сейва">📊 Статистика сейва</button>
+      </div>
+      <div id="legend"></div>
+    </aside>
+
+    <div id="main">
+      <button id="toggleSide" title="Показать/скрыть панель">☰</button>
+      <div id="viewport">
+        <div id="world">
+          <img id="mapimg" src="map.webp" alt="Карта Халлоунеста" draggable="false">
+        </div>
+        <div id="pins"></div>
+      </div>
+      <div id="zoom">
+        <button id="helpBtn" title="Как пользоваться">?</button>
+        <button id="zin" title="Приблизить">+</button>
+        <button id="zout" title="Отдалить">−</button>
+        <button class="reset" id="zreset" title="Показать всю карту">⤢</button>
+      </div>
+      <div id="hint">Колесо — зум · тащите — перемещение · слева — фильтры</div>
+    </div>
+  </div>
+  <div id="tooltip"></div>
+
+  <div id="userModal">
+    <div class="um-card">
+      <h2 id="umTitle">Новая метка</h2>
+      <label for="umName">Название</label>
+      <input type="text" id="umName" placeholder="Например: секрет за стеной" maxlength="80">
+      <label>Иконка</label>
+      <div class="um-syms" id="umSyms"></div>
+      <label>Цвет</label>
+      <div class="um-colors" id="umColors"></div>
+      <div class="um-actions">
+        <button id="umDelete" type="button">Удалить</button>
+        <button id="umCancel" type="button">Отмена</button>
+        <button id="umSave" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="statsModal">
+    <div class="dump-card stats-card">
+      <h2>Статистика сейва</h2>
+      <div id="statsBody"></div>
+      <div class="um-actions">
+        <button id="dumpSave" type="button" title="Показать сырые поля сейва (для проверки)">⧉ Сырые поля</button>
+        <button id="statsClose" type="button">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dumpModal">
+    <div class="dump-card">
+      <h2>Сырые поля сейва (playerData)</h2>
+      <input type="text" id="dumpFilter" placeholder="Фильтр по имени поля, напр. killed / trinket / pantheon">
+      <pre id="saveDump"></pre>
+      <div class="um-actions">
+        <button id="dumpClose" type="button">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="helpModal">
+    <div class="dump-card help-card">
+      <h2>Как пользоваться картой</h2>
+      <div class="help-body">
+        <h3>Навигация</h3>
+        <ul>
+          <li>Колесо мыши — приблизить/отдалить к курсору; двойной клик по пустому месту — приблизить.</li>
+          <li>Зажать и тянуть — перемещение по карте. Кнопки <b>+ / − / ⤢</b> справа внизу — зум и «показать всю карту».</li>
+          <li><b>☰</b> слева вверху — скрыть/показать боковую панель.</li>
+        </ul>
+        <h3>Отметки «собрано»</h3>
+        <ul>
+          <li>Клик по иконке на карте — отметить предмет собранным (повторный клик снимает отметку). Прогресс сверху панели.</li>
+          <li><b>Скрыть собранное</b> — убрать с карты уже отмеченное. <b>Сбросить</b> — очистить весь прогресс.</li>
+        </ul>
+        <h3>Фильтры (легенда)</h3>
+        <ul>
+          <li>Клик по строке категории — показать/скрыть её метки на карте. <b>Показать все / Скрыть все</b> — разом.</li>
+        </ul>
+        <h3>Свои метки</h3>
+        <ul>
+          <li><b>+ Метка</b> — включить режим, затем клик по карте ставит метку (название, иконка, цвет).</li>
+          <li>Клик по своей метке — редактировать/удалить; перетаскивание — переместить. Категория <b>«Мои метки»</b> в легенде включает/выключает их.</li>
+        </ul>
+        <h3>Прогресс: экспорт / импорт</h3>
+        <ul>
+          <li><b>⭳</b> — сохранить прогресс и свои метки в файл JSON; <b>⭱</b> — загрузить из файла.</li>
+        </ul>
+        <h3>Импорт сейва игры</h3>
+        <ul>
+          <li><b>⬇ Импорт из сейва игры</b> — выбрать файл <code>userN.dat</code> из<br>
+            <code>%USERPROFILE%\AppData\LocalLow\Team Cherry\Hollow Knight</code>.</li>
+          <li>Отметятся уникальные предметы (амулеты, способности, заклинания, ключи, Мечтатели). Массовые предметы к точкам не привязаны — рядом со счётчиком в легенде появится <b>«сейв: N»</b> (янтарным — если расходится с картой).</li>
+          <li><b>📊 Статистика сейва</b> — подробный разбор сейва (проценты, боссы, реликвии, пантеоны и т.д.). Внутри — <b>⧉ Сырые поля</b> для проверки.</li>
+          <li>Всё считается локально в браузере — файл сейва никуда не отправляется.</li>
+        </ul>
+      </div>
+      <div class="um-actions">
+        <button id="helpClose" type="button">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="pins.js"></script>
+  <script src="savedec.js"></script>
+  <script src="hk-save-db.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
